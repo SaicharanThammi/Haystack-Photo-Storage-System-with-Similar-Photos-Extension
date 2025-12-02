@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+httpx
+pika
+python-multipart
+pydantic
+pika

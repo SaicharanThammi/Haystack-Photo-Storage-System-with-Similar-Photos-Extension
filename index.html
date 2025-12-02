@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Photo Similarity Client</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f5f7;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 30px auto;
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px 30px 32px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+
+    h1 {
+      margin-top: 0;
+      margin-bottom: 4px;
+      font-size: 26px;
+    }
+
+    .subtitle {
+      color: #666;
+      margin-bottom: 24px;
+      font-size: 14px;
+    }
+
+    h2 {
+      margin-top: 24px;
+      font-size: 20px;
+    }
+
+    .section {
+      border-top: 1px solid #eee;
+      padding-top: 18px;
+      margin-top: 18px;
+    }
+
+    label {
+      display: block;
+      margin-top: 10px;
+      margin-bottom: 4px;
+      font-weight: 500;
+      font-size: 13px;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 260px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+
+    input[type="file"] {
+      margin-top: 8px;
+      font-size: 13px;
+    }
+
+    button {
+      margin-top: 12px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: none;
+      background: #2563eb;
+      color: white;
+      font-weight: 500;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    .small {
+      font-size: 12px;
+      color: #666;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 13px;
+    }
+
+    th, td {
+      border-bottom: 1px solid #eee;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+    }
+
+    .status-ok {
+      color: #16a34a;
+      font-weight: 500;
+    }
+    .status-error {
+      color: #dc2626;
+      font-weight: 500;
+    }
+
+    #log {
+      margin-top: 14px;
+      font-size: 12px;
+      white-space: pre-wrap;
+      background: #0b1120;
+      color: #e5e7eb;
+      border-radius: 8px;
+      padding: 10px 12px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .flex-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: #e5f0ff;
+      color: #1d4ed8;
+      margin-left: 4px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Photo Similarity Client</h1>
+  <div class="subtitle">
+    Talks to your API at <code id="base-url-label">http://localhost:8000</code>
+  </div>
+
+  <!-- Base URL config (optional) -->
+  <div class="flex-row">
+    <label for="base-url" style="margin:0;">API Base URL:</label>
+    <input id="base-url" type="text" value="http://localhost:8000" style="width:320px;" />
+    <span class="small">Change if your gateway runs elsewhere.</span>
+  </div>
+
+  <!-- Batch upload -->
+  <div class="section">
+    <h2>Batch Upload <span class="badge">a1, a2, a3, ...</span></h2>
+
+    <label for="batch-files">Select multiple photos</label>
+    <input id="batch-files" type="file" multiple />
+
+    <button id="btn-batch-upload">Batch Upload</button>
+    <div class="small">alt_key will be auto-assigned as <code>a1, a2, ...</code> in the order of the files.</div>
+
+    <table id="batch-results" style="display:none;">
+      <thead>
+      <tr>
+        <th>#</th>
+        <th>File</th>
+        <th>alt_key</th>
+        <th>photo_id (from API)</th>
+        <th>Status</th>
+      </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Single upload -->
+  <div class="section">
+    <h2>Single Photo Upload</h2>
+
+    <label for="single-file">Select one photo</label>
+    <input id="single-file" type="file" />
+
+    <label for="single-alt-key">alt_key</label>
+    <input id="single-alt-key" type="text" placeholder="e.g. a10" />
+
+    <button id="btn-single-upload">Upload Photo</button>
+
+    <table id="single-result" style="display:none;">
+      <thead>
+      <tr>
+        <th>File</th>
+        <th>alt_key</th>
+        <th>photo_id (from API)</th>
+        <th>Status</th>
+      </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Find similar -->
+  <div class="section">
+    <h2>Find Similar Photos</h2>
+
+    <label for="similar-photo-id">photo_id</label>
+    <input id="similar-photo-id" type="text" placeholder="existing photo_id" />
+
+    <label for="similar-k">k (how many similar)</label>
+    <input id="similar-k" type="number" value="5" min="1" max="100" />
+
+    <button id="btn-find-similar">Find Similar</button>
+
+    <table id="similar-results" style="display:none;">
+      <thead>
+      <tr>
+        <th>Query photo_id</th>
+        <th>k</th>
+        <th>Similar IDs (API response)</th>
+      </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Raw log -->
+  <div class="section">
+    <h2>Log (raw responses)</h2>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+  function getBaseUrl() {
+    const v = document.getElementById("base-url").value.trim();
+    const url = v.replace(/\/+$/, ""); // remove trailing slash
+    document.getElementById("base-url-label").innerText = url;
+    return url;
+  }
+
+  function log(message, data) {
+    const logDiv = document.getElementById("log");
+    const ts = new Date().toLocaleTimeString();
+    let text = `[${ts}] ${message}`;
+    if (data !== undefined) {
+      try {
+        text += " " + JSON.stringify(data, null, 2);
+      } catch (e) {
+        text += " " + String(data);
+      }
+    }
+    logDiv.textContent = text + "\n" + logDiv.textContent;
+  }
+
+  async function uploadOne(file, altKey) {
+    const baseUrl = getBaseUrl();
+    const url = `${baseUrl}/upload?alt_key=${encodeURIComponent(altKey)}`;
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const res = await fetch(url, {
+      method: "POST",
+      body: formData
+    });
+
+    const text = await res.text();
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch (_) {
+      json = { raw: text };
+    }
+
+    if (!res.ok) {
+      throw { status: res.status, body: json };
+    }
+    return json;
+  }
+
+  // Batch upload handler
+  document.getElementById("btn-batch-upload").addEventListener("click", async () => {
+    const input = document.getElementById("batch-files");
+    const files = Array.from(input.files || []);
+    if (!files.length) {
+      alert("Select at least one file for batch upload.");
+      return;
+    }
+
+    const btn = document.getElementById("btn-batch-upload");
+    btn.disabled = true;
+
+    const table = document.getElementById("batch-results");
+    const tbody = table.querySelector("tbody");
+    tbody.innerHTML = "";
+    table.style.display = "table";
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const altKey = `a${i + 1}`;
+
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td>${i + 1}</td>
+        <td>${file.name}</td>
+        <td>${altKey}</td>
+        <td class="photo-id">-</td>
+        <td class="status">Uploading...</td>
+      `;
+      tbody.appendChild(row);
+
+      try {
+        const data = await uploadOne(file, altKey);
+        log(`Uploaded batch file ${file.name}`, data);
+
+        const photoId = data.photo_id || data.id || JSON.stringify(data);
+        row.querySelector(".photo-id").innerText = photoId;
+        row.querySelector(".status").innerHTML = `<span class="status-ok">OK</span>`;
+      } catch (err) {
+        log(`Error uploading ${file.name}`, err);
+        const statusCell = row.querySelector(".status");
+        statusCell.innerHTML = `<span class="status-error">Error</span>`;
+        const photoCell = row.querySelector(".photo-id");
+        photoCell.innerText = (err && err.status) ? `HTTP ${err.status}` : "N/A";
+      }
+    }
+
+    btn.disabled = false;
+  });
+
+  // Single upload handler
+  document.getElementById("btn-single-upload").addEventListener("click", async () => {
+    const fileInput = document.getElementById("single-file");
+    const altInput = document.getElementById("single-alt-key");
+
+    const file = fileInput.files[0];
+    const altKey = altInput.value.trim();
+
+    if (!file) {
+      alert("Select a photo.");
+      return;
+    }
+    if (!altKey) {
+      alert("Enter an alt_key.");
+      return;
+    }
+
+    const btn = document.getElementById("btn-single-upload");
+    btn.disabled = true;
+
+    const table = document.getElementById("single-result");
+    const tbody = table.querySelector("tbody");
+    tbody.innerHTML = "";
+    table.style.display = "table";
+
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${file.name}</td>
+      <td>${altKey}</td>
+      <td class="photo-id">-</td>
+      <td class="status">Uploading...</td>
+    `;
+    tbody.appendChild(row);
+
+    try {
+      const data = await uploadOne(file, altKey);
+      log(`Uploaded single file ${file.name}`, data);
+
+      const photoId = data.photo_id || data.id || JSON.stringify(data);
+      row.querySelector(".photo-id").innerText = photoId;
+      row.querySelector(".status").innerHTML = `<span class="status-ok">OK</span>`;
+    } catch (err) {
+      log(`Error uploading single file ${file.name}`, err);
+      row.querySelector(".photo-id").innerText = (err && err.status) ? `HTTP ${err.status}` : "N/A";
+      row.querySelector(".status").innerHTML = `<span class="status-error">Error</span>`;
+    }
+
+    btn.disabled = false;
+  });
+
+  // Find similar handler
+  document.getElementById("btn-find-similar").addEventListener("click", async () => {
+    const photoId = document.getElementById("similar-photo-id").value.trim();
+    const k = parseInt(document.getElementById("similar-k").value, 10) || 5;
+
+    if (!photoId) {
+      alert("Enter a photo_id.");
+      return;
+    }
+
+    const btn = document.getElementById("btn-find-similar");
+    btn.disabled = true;
+
+    const baseUrl = getBaseUrl();
+    const url = `${baseUrl}/find_similar/${encodeURIComponent(photoId)}?k=${encodeURIComponent(k)}`;
+
+    const table = document.getElementById("similar-results");
+    const tbody = table.querySelector("tbody");
+    tbody.innerHTML = "";
+    table.style.display = "table";
+
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${photoId}</td>
+      <td>${k}</td>
+      <td class="similar-list">Loading...</td>
+    `;
+    tbody.appendChild(row);
+
+    try {
+      const res = await fetch(url);
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        data = { raw: text };
+      }
+
+      if (!res.ok) {
+        throw { status: res.status, body: data };
+      }
+
+      log(`Find similar for ${photoId}`, data);
+
+      // adjust this if your API returns a different field
+      const list = data.similar_ids || data.ids || data.results || data;
+      row.querySelector(".similar-list").innerText = JSON.stringify(list);
+    } catch (err) {
+      log(`Error finding similar for ${photoId}`, err);
+      row.querySelector(".similar-list").innerText =
+        "Error: " + (err && err.status ? `HTTP ${err.status}` : "see log");
+    }
+
+    btn.disabled = false;
+  });
+</script>
+</body>
+</html>
